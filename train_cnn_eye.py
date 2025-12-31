@@ -21,7 +21,7 @@ IMG_SIZE = 64
 BATCH_SIZE = 32
 EPOCHS = 50
 LEARNING_RATE = 1e-4
-CNN_THRESHOLD = 0.6   
+CNN_THRESHOLD = 0.6   # threshold untuk kelas Sleepy
 
 # ===============================
 # DATA GENERATORS
@@ -61,8 +61,11 @@ test_gen = test_datagen.flow_from_directory(
     color_mode="rgb"
 )
 
+print("Class indices:", test_gen.class_indices)
+# expected: {'awake': 0, 'sleepy': 1}
+
 # ===============================
-# CNN MODEL (FEATURE EXTRACTOR)
+# CNN MODEL
 # ===============================
 model = Sequential([
     Conv2D(32, (3,3), activation="relu", input_shape=(IMG_SIZE, IMG_SIZE, 3)),
@@ -80,7 +83,7 @@ model = Sequential([
     Flatten(),
     Dense(128, activation="relu"),
     Dropout(0.5),
-    Dense(1, activation="sigmoid")
+    Dense(1, activation="sigmoid")  # output = prob Sleepy
 ])
 
 model.compile(
@@ -119,30 +122,30 @@ history = model.fit(
 )
 
 # ===============================
-# VISUALISASI TRAINING HISTORY
+# TRAINING HISTORY
 # ===============================
-fig, axes = plt.subplots(1, 2, figsize=(14, 5))
+plt.figure(figsize=(12,5))
 
-# Plot Accuracy
-axes[0].plot(history.history['accuracy'], label='Training Accuracy', linewidth=2)
-axes[0].plot(history.history['val_accuracy'], label='Validation Accuracy', linewidth=2)
-axes[0].set_title('Model Accuracy', fontsize=14, fontweight='bold')
-axes[0].set_xlabel('Epoch', fontsize=12)
-axes[0].set_ylabel('Accuracy', fontsize=12)
-axes[0].legend(loc='lower right')
-axes[0].grid(True, alpha=0.3)
+plt.subplot(1,2,1)
+plt.plot(history.history['accuracy'], label='Train')
+plt.plot(history.history['val_accuracy'], label='Validation')
+plt.title('Model Accuracy')
+plt.xlabel('Epoch')
+plt.ylabel('Accuracy')
+plt.legend()
+plt.grid(alpha=0.3)
 
-# Plot Loss
-axes[1].plot(history.history['loss'], label='Training Loss', linewidth=2)
-axes[1].plot(history.history['val_loss'], label='Validation Loss', linewidth=2)
-axes[1].set_title('Model Loss', fontsize=14, fontweight='bold')
-axes[1].set_xlabel('Epoch', fontsize=12)
-axes[1].set_ylabel('Loss', fontsize=12)
-axes[1].legend(loc='upper right')
-axes[1].grid(True, alpha=0.3)
+plt.subplot(1,2,2)
+plt.plot(history.history['loss'], label='Train')
+plt.plot(history.history['val_loss'], label='Validation')
+plt.title('Model Loss')
+plt.xlabel('Epoch')
+plt.ylabel('Loss')
+plt.legend()
+plt.grid(alpha=0.3)
 
 plt.tight_layout()
-plt.savefig('training_history.png', dpi=300, bbox_inches='tight')
+plt.savefig("training_history.png", dpi=300)
 plt.show()
 
 # ===============================
@@ -152,7 +155,7 @@ test_loss, test_acc = model.evaluate(test_gen)
 print(f"\nTest Accuracy: {test_acc*100:.2f}%")
 
 # ===============================
-# EVALUATION METRICS
+# EVALUATION
 # ===============================
 y_prob = model.predict(test_gen).ravel()
 y_pred = (y_prob >= CNN_THRESHOLD).astype(int)
@@ -162,7 +165,7 @@ print("\nClassification Report:")
 print(classification_report(
     y_true,
     y_pred,
-    target_names=["Closed", "Open"]
+    target_names=["Awake", "Sleepy"]
 ))
 
 # ===============================
@@ -170,137 +173,63 @@ print(classification_report(
 # ===============================
 cm = confusion_matrix(y_true, y_pred)
 
-plt.figure(figsize=(6,5))
+plt.figure(figsize=(5,4))
 sns.heatmap(
     cm,
     annot=True,
     fmt="d",
     cmap="Blues",
-    xticklabels=["Closed", "Open"],
-    yticklabels=["Closed", "Open"],
-    cbar_kws={'label': 'Count'}
+    xticklabels=["Awake", "Sleepy"],
+    yticklabels=["Awake", "Sleepy"]
 )
-plt.xlabel("Predicted", fontsize=12)
-plt.ylabel("Actual", fontsize=12)
-plt.title("Confusion Matrix", fontsize=14, fontweight='bold')
+plt.xlabel("Predicted")
+plt.ylabel("Actual")
+plt.title("Confusion Matrix")
 plt.tight_layout()
-plt.savefig('confusion_matrix.png', dpi=300, bbox_inches='tight')
+plt.savefig("confusion_matrix.png", dpi=300)
 plt.show()
 
 # ===============================
-# DISTRIBUSI PROBABILITAS
+# PROBABILITY DISTRIBUTION
 # ===============================
-plt.figure(figsize=(10, 6))
+prob_awake  = y_prob[y_true == 0]
+prob_sleepy = y_prob[y_true == 1]
 
-# Pisahkan probabilitas berdasarkan kelas aktual
-prob_closed = y_prob[y_true == 0]
-prob_open = y_prob[y_true == 1]
-
-plt.hist(prob_closed, bins=50, alpha=0.6, label='Closed Eyes', color='blue', edgecolor='black')
-plt.hist(prob_open, bins=50, alpha=0.6, label='Open Eyes', color='red', edgecolor='black')
-plt.axvline(x=CNN_THRESHOLD, color='green', linestyle='--', linewidth=2, label=f'Threshold = {CNN_THRESHOLD}')
-
-plt.xlabel('Predicted Probability', fontsize=12)
-plt.ylabel('Frequency', fontsize=12)
-plt.title('Distribution of Predicted Probabilities', fontsize=14, fontweight='bold')
-plt.legend(loc='upper center')
-plt.grid(True, alpha=0.3)
+plt.figure(figsize=(8,5))
+plt.hist(prob_awake, bins=50, alpha=0.6, label="Awake")
+plt.hist(prob_sleepy, bins=50, alpha=0.6, label="Sleepy")
+plt.axvline(CNN_THRESHOLD, color="red", linestyle="--", label="Threshold")
+plt.xlabel("Predicted Probability (Sleepy)")
+plt.ylabel("Frequency")
+plt.title("Probability Distribution")
+plt.legend()
+plt.grid(alpha=0.3)
 plt.tight_layout()
-plt.savefig('probability_distribution.png', dpi=300, bbox_inches='tight')
+plt.savefig("probability_distribution.png", dpi=300)
 plt.show()
 
 # ===============================
 # ROC CURVE
 # ===============================
-fpr, tpr, thresholds = roc_curve(y_true, y_prob)
+fpr, tpr, _ = roc_curve(y_true, y_prob)
 roc_auc = auc(fpr, tpr)
 
-plt.figure(figsize=(8, 6))
-plt.plot(fpr, tpr, color='darkorange', lw=2, label=f'ROC Curve (AUC = {roc_auc:.3f})')
-plt.plot([0, 1], [0, 1], color='navy', lw=2, linestyle='--', label='Random Classifier')
-plt.xlim([0.0, 1.0])
-plt.ylim([0.0, 1.05])
-plt.xlabel('False Positive Rate', fontsize=12)
-plt.ylabel('True Positive Rate', fontsize=12)
-plt.title('Receiver Operating Characteristic (ROC) Curve', fontsize=14, fontweight='bold')
-plt.legend(loc="lower right")
-plt.grid(True, alpha=0.3)
+plt.figure(figsize=(6,5))
+plt.plot(fpr, tpr, label=f"AUC = {roc_auc:.3f}")
+plt.plot([0,1], [0,1], "--")
+plt.xlabel("False Positive Rate")
+plt.ylabel("True Positive Rate")
+plt.title("ROC Curve")
+plt.legend()
+plt.grid(alpha=0.3)
 plt.tight_layout()
-plt.savefig('roc_curve.png', dpi=300, bbox_inches='tight')
+plt.savefig("roc_curve.png", dpi=300)
 plt.show()
 
-print(f"\nArea Under Curve (AUC): {roc_auc:.4f}")
-
-# ===============================
-# KOMBINASI SEMUA VISUALISASI
-# ===============================
-fig = plt.figure(figsize=(16, 10))
-gs = fig.add_gridspec(2, 3, hspace=0.3, wspace=0.3)
-
-# Training Accuracy
-ax1 = fig.add_subplot(gs[0, 0])
-ax1.plot(history.history['accuracy'], label='Training', linewidth=2)
-ax1.plot(history.history['val_accuracy'], label='Validation', linewidth=2)
-ax1.set_title('Model Accuracy', fontweight='bold')
-ax1.set_xlabel('Epoch')
-ax1.set_ylabel('Accuracy')
-ax1.legend()
-ax1.grid(True, alpha=0.3)
-
-# Training Loss
-ax2 = fig.add_subplot(gs[0, 1])
-ax2.plot(history.history['loss'], label='Training', linewidth=2)
-ax2.plot(history.history['val_loss'], label='Validation', linewidth=2)
-ax2.set_title('Model Loss', fontweight='bold')
-ax2.set_xlabel('Epoch')
-ax2.set_ylabel('Loss')
-ax2.legend()
-ax2.grid(True, alpha=0.3)
-
-# Confusion Matrix
-ax3 = fig.add_subplot(gs[0, 2])
-sns.heatmap(cm, annot=True, fmt="d", cmap="Blues", 
-            xticklabels=["Closed", "Open"],
-            yticklabels=["Closed", "Open"], ax=ax3, cbar=False)
-ax3.set_xlabel("Predicted")
-ax3.set_ylabel("Actual")
-ax3.set_title("Confusion Matrix", fontweight='bold')
-
-# Probability Distribution
-ax4 = fig.add_subplot(gs[1, :2])
-ax4.hist(prob_closed, bins=50, alpha=0.6, label='Closed Eyes', color='blue')
-ax4.hist(prob_open, bins=50, alpha=0.6, label='Open Eyes', color='red')
-ax4.axvline(x=CNN_THRESHOLD, color='green', linestyle='--', linewidth=2, 
-            label=f'Threshold = {CNN_THRESHOLD}')
-ax4.set_xlabel('Predicted Probability')
-ax4.set_ylabel('Frequency')
-ax4.set_title('Distribution of Predicted Probabilities', fontweight='bold')
-ax4.legend()
-ax4.grid(True, alpha=0.3)
-
-# ROC Curve
-ax5 = fig.add_subplot(gs[1, 2])
-ax5.plot(fpr, tpr, color='darkorange', lw=2, label=f'AUC = {roc_auc:.3f}')
-ax5.plot([0, 1], [0, 1], color='navy', lw=2, linestyle='--')
-ax5.set_xlabel('False Positive Rate')
-ax5.set_ylabel('True Positive Rate')
-ax5.set_title('ROC Curve', fontweight='bold')
-ax5.legend(loc="lower right")
-ax5.grid(True, alpha=0.3)
-
-plt.suptitle('CNN Eye State Detection - Complete Analysis', 
-             fontsize=16, fontweight='bold', y=0.995)
-plt.savefig('complete_analysis.png', dpi=300, bbox_inches='tight')
-plt.show()
+print(f"AUC: {roc_auc:.4f}")
 
 # ===============================
 # SAVE MODEL
 # ===============================
 model.save("cnn_eye_state.h5")
 print("\nModel saved as cnn_eye_state.h5")
-print("Visualizations saved:")
-print("- training_history.png")
-print("- confusion_matrix.png")
-print("- probability_distribution.png")
-print("- roc_curve.png")
-print("- complete_analysis.png")
